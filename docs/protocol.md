@@ -8,19 +8,19 @@ Le serveur met en vente un objet par round - chaque joueur propose un montant sa
 
 ## Protocole de transport
 
-Le protocole AMP utilise TCP, pour qu'aucune offre ne soit perdue. Le serveur écoute sur le port 6436.
+Le protocole AMP utilise TCP, pour qu'aucune offre ne soit perdue. Le serveur écoute par défaut sur le port 6436 ; un autre port peut être choisi au démarrage du serveur, et le client doit alors utiliser le même.
 
 Chaque message est encodé en UTF-8 et se termine par un caractère de fin de ligne (`\n`). Les paramètres sont séparés par un seul espace. Les mots-clés sont écrits en majuscules et sensibles à la casse.
 
-La liste des joueurs autorisés est fixée au démarrage du serveur.
+La liste des joueurs autorisés est fixée au démarrage du serveur. Chaque nom de la liste est unique et ne contient pas d'espace. L'ordre de la liste départage les égalités.
 
 Le client ouvre la connexion et parle en premier, avec un message `JOIN`. Le serveur vérifie que le nom figure dans la liste des joueurs et qu'il n'est pas déjà utilisé.
 
 La vente commence quand tous les joueurs de la liste ont rejoint.
 
-Les objets sont vendus l'un après l'autre, un par round. Au début d'un round, le serveur envoie `ROUND` à tous les joueurs connectés. Le round se termine dès que chaque joueur a fait une offre, ou au plus tard après 30 secondes. 
+Les objets sont vendus l'un après l'autre, un par round. Au début d'un round, le serveur envoie `ROUND` à tous les joueurs connectés. Le round se termine dès que chaque joueur a fait une offre, ou au plus tard à la fin de la durée d'un round. Cette durée est fixée au démarrage du serveur (30 secondes par défaut). 
 
-Le serveur envoie alors `RESULT` à tous les joueurs connecté, et le round suivant commence aussitôt. Un joueur n'est pas obligé de faire une offre : celui qui n'en a fait aucune après 30 secondes ne participe simplement pas à ce round.
+Le serveur envoie alors `RESULT` à tous les joueurs connecté, et le round suivant commence aussitôt. Un joueur n'est pas obligé de faire une offre : celui qui n'en a fait aucune avant la fin du round ne participe simplement pas à ce round.
 
 Après le dernier round, le serveur envoie `END` à tous les joueurs connectés, puis ferme les connexions.
 
@@ -162,7 +162,7 @@ sequenceDiagram
     loop pour chaque objet mis en vente
         S-->>C: ROUND #lt;basePrice#gt; #lt;item#gt;
         Note over C,S: envoyé à tous les clients
-        loop jusqu'à ce que chaque joueur ait misé, au plus 30 secondes
+        loop jusqu'à ce que chaque joueur ait misé, au plus la durée d'un round
             C->>S: BID #lt;amount#gt;
             S-->>C: OK
         end
@@ -185,7 +185,7 @@ sequenceDiagram
     participant S as Serveur
  
     S-->>C: ROUND 300 PS5
-    Note over S: 30 secondes sans offre
+    Note over S: durée du round écoulée sans offre
     S-->>C: RESULT NONE
     Note over C,S: objet non vendu,<br/>le round suivant commence
     S-->>C: ROUND 20 chemise à carreaux
