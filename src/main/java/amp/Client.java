@@ -22,10 +22,17 @@ public class Client {
     private final int port;
 
     /**
-     * @param host nom ou adresse du serveur
-     * @param port port du serveur
+     * @param host nom ou adresse du serveur, non vide
+     * @param port port du serveur, entre 1 et 65535
+     * @throws IllegalArgumentException si un paramètre est invalide
      */
     public Client(String host, int port) {
+        if (host == null || host.isBlank()) {
+            throw new IllegalArgumentException("Hôte du serveur absent");
+        }
+        if (port < 1 || port > 65535) {
+            throw new IllegalArgumentException("Port invalide : " + port + " (attendu entre 1 et 65535)");
+        }
         this.host = host;
         this.port = port;
     }
