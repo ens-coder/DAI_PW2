@@ -1,5 +1,6 @@
 package amp;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -31,7 +32,8 @@ public class TradeRoom {
     /**
      * @param items objets à vendre, dans l'ordre des rounds
      * @param basePrices prix de base, même indice que l'objet
-     * @param players joueurs autorisés, dans l'ordre qui départage les égalités
+     * @param players joueurs autorisés, dans l'ordre qui départage les égalités ;
+     *                noms non vides, sans espace et tous différents
      * @throws IllegalArgumentException si un paramètre est invalide
      */
     public TradeRoom(String[] items, long[] basePrices, List<String> players) {
@@ -41,6 +43,16 @@ public class TradeRoom {
         }
         if (players == null || players.isEmpty()) {
             throw new IllegalArgumentException("Aucun joueur");
+        }
+        // un nom avec un espace ne pourrait jamais être envoyé dans un JOIN
+        for (String player : players) {
+            if (player == null || player.isEmpty() || player.chars().anyMatch(Character::isWhitespace)) {
+                throw new IllegalArgumentException("Nom de joueur invalide : \"" + player + "\" (un mot sans espace attendu)");
+            }
+        }
+        // un doublon ne pourrait rejoindre qu'une fois : la vente attendrait indéfiniment
+        if (new HashSet<>(players).size() != players.size()) {
+            throw new IllegalArgumentException("Nom de joueur en double dans la liste des joueurs");
         }
         this.items = items.clone();
         this.basePrices = basePrices.clone();
