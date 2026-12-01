@@ -31,6 +31,8 @@ public class Srv {
     private final int port;
     private final TradeRoom room;
     private final long roundDurationMs;
+    // fermeture des connexions par le serveur en fin de vente : les erreurs de lecture qui suivent sont attendues
+    private volatile boolean closing = false;
     private final Set<BufferedWriter> joined = ConcurrentHashMap.newKeySet();
     private final Set<Socket> sockets = ConcurrentHashMap.newKeySet();
 
@@ -77,6 +79,7 @@ public class Srv {
             }
             serverSocket.close();
             runSale();
+            closing = true;
             for (Socket socket : sockets) {
                 socket.close();
             }
@@ -150,7 +153,9 @@ public class Srv {
                     }
                 }
             } catch (IOException e) {
-                System.out.println("Connexion perdue avec " + address + " : " + e.getMessage());
+                if (!closing) {
+                    System.out.println("Connexion perdue avec " + address + " : " + e.getMessage());
+                }
             } finally {
                 joined.remove(out);
                 sockets.remove(socket);
