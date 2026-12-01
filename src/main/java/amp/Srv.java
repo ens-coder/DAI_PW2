@@ -67,19 +67,21 @@ public class Srv {
                 ExecutorService executor = Executors.newFixedThreadPool(room.playerCount());
                 ServerSocket serverSocket = new ServerSocket(port)
         ) {
-            System.out.println("Le serveur d'hôtel des ventes écoute sur le port " + port);
+            Config.printSrv();
+            System.out.println("Démarrage du serveur sur le port " + port + " avec un pool de " + room.playerCount() + " threads...");
             for (int i = 0; i < room.playerCount(); i++) {
                 Socket socket = serverSocket.accept();
                 sockets.add(socket);
                 //réservation d'un socket par tâche qui s'occupe d'un client
                 executor.submit(new ClientHandler(socket));
             }
+            serverSocket.close();
             runSale();
             for (Socket socket : sockets) {
                 socket.close();
             }
         }
-        System.out.println("Le serveur d'hôtel des ventes est arrêté");
+        System.out.println("Serveur arrêté.");
     }
 
     /**
@@ -118,8 +120,8 @@ public class Srv {
         /** Lit chaque ligne du client, la passe à sa session, renvoie la réponse, puis ferme */
         @Override
         public void run() {
-            String address = socket.getRemoteSocketAddress().toString();
-            System.out.println("Le serveur d'hôtel des ventes: connexion de " + address);
+            String address = socket.getInetAddress().getHostAddress() + ":" + socket.getPort();
+            System.out.println("Nouveau client connecté depuis " + address);
 
             //création de session (mémoire action/état par participant) qui permet de lier une session ouverte à la structure room
             PlayerSession session = new PlayerSession(room);
@@ -144,21 +146,22 @@ public class Srv {
                     // juste après le JOIN réussi : le participant reçoit désormais les diffusions via broadcast et structure de données joined
                     if (!wasJoined && session.hasJoined()) {
                         joined.add(out);
+                        System.out.println(session.name() + " a rejoint la vente");
                     }
                 }
             } catch (IOException e) {
-                System.out.println("Le serveur d'hôtel des ventes: connexion perdue avec " + address + " : " + e.getMessage());
+                System.out.println("Connexion perdue avec " + address + " : " + e.getMessage());
             } finally {
                 joined.remove(out);
                 sockets.remove(socket);
-                System.out.println("Le serveur d'hôtel des ventes: déconnexion de " + address);
+                System.out.println("Client déconnecté (" + address + ")");
             }
         }
     }
 
     /** Envoie une ligne à tous les clients qui ont rejoint */
     private void broadcast(String line) {
-        System.out.println("Le serveur d'hôtel des ventes vous notifie de: " + line);
+        System.out.println("Envoyé à tous : " + line);
         for (BufferedWriter out : joined) {
             try {
                 send(out, line);
