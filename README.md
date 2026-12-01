@@ -19,6 +19,14 @@ L'application est publiée sur GitHub Container Registry : `ghcr.io/noelebosss/d
 
 ### Lancer l'application (seul Docker est nécessaire)
 
+Récupérer l'image (Docker choisit automatiquement la version `amd64` ou `arm64` qui correspond à la machine) :
+
+```sh
+docker pull ghcr.io/noelebosss/dai-pw2:latest
+```
+
+Cette étape est facultative : `docker run` télécharge l'image si elle n'est pas encore présente.
+
 Créer une fois le réseau Docker qui permet au client de joindre le serveur :
 
 ```sh
@@ -75,6 +83,8 @@ Se connecter à GitHub Container Registry, avec comme mot de passe un token GitH
 ```sh
 docker login ghcr.io -u noelebosss
 ```
+
+TODO : voir si vrm nécessaire 
 
 Construire l'image pour `amd64` (PC Intel/AMD) et `arm64` (Mac Apple Silicon), et la publier en une seule commande :
 
