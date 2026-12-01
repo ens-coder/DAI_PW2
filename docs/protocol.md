@@ -2,46 +2,33 @@
 
 ## Aperçu
 
-Le protocole AMP (Auction Message Protocol) permet à des joueurs, chacun avec un nom unique, de participer à des enchères dirigées par un serveur.
+Le protocole AMP (Auction Message Protocol) permet à des joueurs, chacun avec un nom unique, de participer à des enchères dirigées par un serveur. 
 
 Le serveur met en vente un objet par round - chaque joueur propose un montant sans voir les offres des autres - à la fin du round, le serveur annonce le plus offrant à tous les joueurs.
 
 ## Protocole de transport
 
-Le protocole AMP utilise TCP :
+Le protocole AMP utilise TCP, pour qu'aucune offre ne soit perdue. 
 
-- aucune offre n'est perdue, ce qui est indispensable pour une enchère ;
-- les messages arrivent dans l'ordre où ils ont été envoyés : un joueur reçoit toujours `ROUND` avant le `RESULT` du même round, et ses offres sont traitées dans l'ordre où il les a envoyées ;
-- la connexion reste ouverte pendant toute la vente, ce qui permet au serveur d'envoyer `ROUND`, `RESULT` et `END` à chaque joueur au moment voulu, et de savoir quels joueurs sont encore connectés.
+Le serveur écoute par défaut sur le port 6436. Un autre port peut être choisi au démarrage, et le client doit alors utiliser le même.
 
-Avec UDP, il faudrait recoder nous-mêmes la fiabilité et l'ordre des messages.
+Chaque message est une ligne de texte UTF-8 terminée par `\n`. Les paramètres sont séparés par un espace, et seul le dernier peut en contenir (le nom d'objet de `ROUND`). Montants et prix sont des entiers ≥ 0. Les mots-clés sont en majuscules, sensibles à la casse.
 
-Le serveur écoute par défaut sur le port 6436 ; un autre port peut être choisi au démarrage du serveur, et le client doit alors utiliser le même.
+La liste des joueurs est fixée au démarrage du serveur. Les noms sont uniques et sans espace, et l'ordre de la liste départage les égalités. Le serveur accepte autant de connexions qu'il y a de joueurs. Une connexion supplémentaire est refusée, sans message du protocole.
 
-Chaque message est encodé en UTF-8 et se termine par un caractère de fin de ligne (`\n`). Un message est donc une ligne de texte et ne peut pas contenir de fin de ligne. Les paramètres sont séparés par un seul espace ; seul le dernier paramètre d'un message peut contenir des espaces (le nom d'un objet dans `ROUND`). Les montants et les prix sont des entiers positifs ou nuls. Les mots-clés sont écrits en majuscules et sensibles à la casse.
+Le client parle en premier, avec `JOIN`. Le serveur vérifie que le nom est dans la liste et libre. La vente commence quand tous les joueurs ont rejoint.
 
-La liste des joueurs autorisés est fixée au démarrage du serveur. Chaque nom de la liste est unique et ne contient pas d'espace. L'ordre de la liste départage les égalités.
+Les objets sont vendus un par round. Le serveur envoie `ROUND` à tous, et le round se termine quand chaque joueur a fait une offre, ou à la fin de sa durée (30 s par défaut, réglable au démarrage). Le serveur envoie alors `RESULT` à tous, puis passe au round suivant. Faire une offre n'est pas obligatoire. Après le dernier round, il envoie `END` puis ferme les connexions.
 
-Le serveur accepte exactement autant de connexions qu'il y a de joueurs dans la liste. Une connexion supplémentaire est refusée par le système, sans aucun message du protocole.
+Un message inconnu, ou dont un paramètre manque ou est invalide, reçoit `ERROR -1`. Un message valide autre que `JOIN` envoyé avant d'avoir rejoint reçoit `ERROR -2`. Dans les deux cas, la connexion reste ouverte.
 
-Le client ouvre la connexion et parle en premier, avec un message `JOIN`. Le serveur vérifie que le nom figure dans la liste des joueurs et qu'il n'est pas déjà utilisé.
+Si un client ferme sa connexion, le serveur ne lui envoie plus rien. Son nom reste réservé et son offre en cours est conservée.
 
-La vente commence quand tous les joueurs de la liste ont rejoint.
-
-Les objets sont vendus l'un après l'autre, un par round. Au début d'un round, le serveur envoie `ROUND` à tous les joueurs connectés. Le round se termine dès que chaque joueur a fait une offre, ou au plus tard à la fin de la durée d'un round. Cette durée est fixée au démarrage du serveur (30 secondes par défaut).
-
-Le serveur envoie alors `RESULT` à tous les joueurs connectés, et le round suivant commence aussitôt. Un joueur n'est pas obligé de faire une offre : celui qui n'en a fait aucune avant la fin du round ne participe simplement pas à ce round.
-
-Après le dernier round, le serveur envoie `END` à tous les joueurs connectés, puis ferme les connexions.
-
-Sur un message inconnu, ou un message dont un paramètre manque ou est invalide, le serveur répond `ERROR -1`. Sur un message valide autre que `JOIN` d'un client qui n'a pas rejoint, il répond `ERROR -2`. Dans les deux cas, la connexion reste ouverte.
-
-Si un client ferme la connexion, le serveur cesse de lui envoyer des messages. Son nom reste réservé et son offre du round en cours est conservée.
 
 | Code | Signification |
 |---|---|
 | `-1` | Message inconnu, ou paramètre manquant ou invalide |
-| `-2` | Message valide, mais le client n'a pas encore rejoint |
+| `-2` | Le client n'a pas encore rejoint |
 | `1` | Le nom est déjà utilisé |
 | `2` | Ce client a déjà rejoint |
 | `3` | Le nom ne figure pas dans la liste des joueurs |
@@ -67,7 +54,7 @@ JOIN <name>
 - `OK` : le client a rejoint la vente
 - `ERROR <code>` : le client n'a pas rejoint. Codes : `1`, `2`, `3`
 
-Le serveur vérifie les codes dans l'ordre `2`, `3`, `1`.
+
 
 ### Message inconnu ou invalide
 
@@ -90,8 +77,8 @@ Le serveur annonce un nouveau round à tous les joueurs connectés.
 ROUND <basePrice> <item>
 ```
 
-- `basePrice` : le prix de base de l'objet, un entier positif ou nul
-- `item` : le nom de l'objet. C'est le dernier paramètre : il peut contenir des espaces et correspond à tout ce qui suit le deuxième espace de la ligne
+- `basePrice` : le prix de base
+- `item` : le nom de l'objet
 
 #### Réponse
 
@@ -99,7 +86,7 @@ Aucune.
 
 ### Faire une offre
 
-Le client propose un montant pour l'objet du round en cours. Il peut faire plusieurs offres dans le même round.
+Le client propose un montant pour l'objet du round en cours.
 
 #### Requête
 
@@ -107,11 +94,11 @@ Le client propose un montant pour l'objet du round en cours. Il peut faire plusi
 BID <amount>
 ```
 
-- `amount` : le montant proposé, un entier positif ou nul. Un montant négatif ou qui n'est pas un entier reçoit `ERROR -1`
+- `amount` : le montant proposé
 
 #### Réponse
 
-- `OK` : l'offre est enregistrée. Si le joueur avait déjà fait une offre plus haute dans ce round, celle-ci est conservée
+- `OK` : l'offre est enregistrée. Si le joueur avait déjà fait une offre plus haute, celle-ci est conservée
 - `ERROR <code>` : l'offre n'est pas enregistrée. Codes : `4`, `5`
 
 Le serveur vérifie les codes dans l'ordre `4`, `5`.
@@ -128,18 +115,17 @@ RESULT NONE
 ```
 
 - `winner` : le nom du plus offrant
-- `amount` : son offre, un entier
+- `amount` : son offre
 - `NONE` : aucune offre n'a été enregistrée ; l'objet n'est pas vendu
 
 En cas d'égalité, le gagnant est celui qui figure en premier dans la liste des joueurs du serveur.
-
 #### Réponse
 
 Aucune.
 
 ### Fin de la vente
 
-Le serveur annonce à tous les joueurs connectés que tous les objets ont été mis en vente. Il ferme ensuite les connexions.
+Le serveur annonce à tous les joueurs connectés que tous les objets ont été vendus.
 
 #### Requête
 
@@ -151,9 +137,11 @@ END
 
 Aucune.
 
+
 ## Exemples
 
 ### Exemple fonctionnel
+
 
 ```mermaid
 sequenceDiagram
@@ -257,17 +245,4 @@ sequenceDiagram
     C->>S: JOIN alice
     S-->>C: OK
 ```
-
-### Client en trop
-
-```mermaid
-sequenceDiagram
-    title Enchère - connexion en trop
-    autonumber
-    participant Z as Client en trop
-    participant S as Serveur
- 
-    Note over S: autant de connexions acceptées<br/>que de joueurs dans la liste
-    Z-xS: ouverture de la connexion TCP
-    Note over Z,S: connexion refusée par le système,<br/>aucun message AMP échangé
-```
+  
