@@ -2,9 +2,9 @@ package ch.heigvd.commands;
 
 import amp.Srv;
 import amp.TradeRoom;
+import amp.Config;
 import java.io.IOException;
 import java.net.BindException;
-import java.util.List;
 import java.util.concurrent.Callable;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -15,18 +15,12 @@ import picocli.CommandLine.Spec;
 /**
  * Sous-commande "server" :
  * crée la salle des ventes puis démarre le serveur AMP
- *
- * Les objets mis en vente sont fixés dans le code (voir ITEMS et BASE_PRICES).
  */
 @Command(
         name = "server",
         description = "Démarre le serveur d'enchères AMP.",
         mixinStandardHelpOptions = true)
 public class ServerCommand implements Callable<Integer> {
-
-    // objets vendus, dans l'ordre des rounds, et leur prix de base (même indice)
-    private static final String[] ITEMS = {"PS5", "chemise à carreaux", "orange"};
-    private static final long[] BASE_PRICES = {300, 20, 1};
 
     // donne accès à la ligne de commande, pour signaler une option invalide comme le fait picocli
     @Spec
@@ -37,15 +31,6 @@ public class ServerCommand implements Callable<Integer> {
             description = "Port d'écoute, entre 1024 et 65535 (défaut : ${DEFAULT-VALUE}).",
             defaultValue = "" + Srv.DEFAULT_PORT)
     private int port;
-
-    @Option(
-            names = "--players",
-            split = ",",
-            paramLabel = "<name>",
-            description = "Joueurs autorisés, séparés par une virgule, sans espace (défaut : ${DEFAULT-VALUE})."
-                    + " En cas d'égalité, le premier de la liste gagne.",
-            defaultValue = "alice,bob,carol")
-    private List<String> players;
 
     @Option(
             names = "--round-duration",
@@ -71,10 +56,13 @@ public class ServerCommand implements Callable<Integer> {
         // construction séparée du lancement : une IllegalArgumentException ne peut venir que des options
         Srv server;
         try {
-            TradeRoom room = new TradeRoom(ITEMS, BASE_PRICES, players);
+            TradeRoom room = new TradeRoom(Config.items(), Config.prices(), Config.players());
             server = new Srv(port, room, roundDuration * 1000L);
         } catch (IllegalArgumentException e) {
             throw new ParameterException(spec.commandLine(), e.getMessage());
+        } catch (IOException e) {
+            System.err.println("Erreur : fichier de configuration illisible (" + e.getMessage() + ").");
+            return 1;
         }
 
         try {
