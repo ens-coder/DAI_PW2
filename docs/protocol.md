@@ -232,6 +232,20 @@ sequenceDiagram
     Note over S: aucun round en cours
 ```
 
+### Client en trop
+
+```mermaid
+sequenceDiagram
+    title Enchère - connexion en trop
+    autonumber
+    participant Z as Client en trop
+    participant S as Serveur
+ 
+    Note over S: autant de connexions acceptées<br/>que de joueurs dans la liste
+    Z-xS: ouverture de la connexion TCP
+    Note over Z,S: connexion refusée par le système,<br/>aucun message AMP échangé
+```
+
 ### Message avant de rejoindre, et message inconnu
 
 ```mermaid
