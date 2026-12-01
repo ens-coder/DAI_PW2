@@ -13,6 +13,77 @@ Lien discussion](https://github.com/orgs/heigvd-dai-26/discussions/35)
 >Auteurs: Noé Ledderey & Sadiku Enis
 
 
+## Docker
+
+L'application est publiée sur GitHub Container Registry : `ghcr.io/noelebosss/dai-pw2`, pour les architectures `linux/amd64` et `linux/arm64`. Une seule image sert pour le serveur et pour le client : ce qui suit le nom de l'image est passé à l'application (`server`, `client` et leurs options).
+
+### Lancer l'application (seul Docker est nécessaire)
+
+Créer une fois le réseau Docker qui permet au client de joindre le serveur :
+
+```sh
+docker network create amp
+```
+
+Démarrer le serveur (ici avec des rounds de 10 secondes) :
+
+```sh
+docker run --rm --name amp-server --network amp -p 6436:6436 ghcr.io/noelebosss/dai-pw2:latest server --round-duration 10
+```
+
+Démarrer un client, dans un autre terminal, une fois par joueur :
+
+```sh
+docker run --rm -it --network amp ghcr.io/noelebosss/dai-pw2:latest client -H amp-server
+```
+
+- `-it` : nécessaire pour taper des commandes dans le client
+- `-H amp-server` : dans un conteneur, `localhost` désigne le conteneur lui-même ; le client joint donc le serveur par son nom sur le réseau `amp`
+- `-p 6436:6436` : permet aussi à un client lancé hors Docker (`java -jar ... client`) de se connecter au serveur
+
+Afficher l'aide :
+
+```sh
+docker run --rm ghcr.io/noelebosss/dai-pw2:latest server --help
+docker run --rm ghcr.io/noelebosss/dai-pw2:latest client --help
+```
+
+Les joueurs, les objets et leurs prix sont lus dans `config/config.txt`. L'image contient celui du dépôt. Pour en utiliser un autre, monter son propre dossier `config/` à la place, depuis la racine du dépôt cloné (sous Windows PowerShell : `${PWD}` au lieu de `$(pwd)`) :
+
+```sh
+docker run --rm --name amp-server --network amp -p 6436:6436 -v "$(pwd)/config:/app/config" ghcr.io/noelebosss/dai-pw2:latest server
+```
+
+### Construire et publier l'image
+
+Cloner le dépôt et construire le jar (sous Windows PowerShell : `.\mvnw.cmd` au lieu de `./mvnw`) :
+
+```sh
+git clone https://github.com/ens-coder/DAI_PW2.git
+cd DAI_PW2
+./mvnw clean package
+```
+
+Construire l'image pour sa propre machine seulement, pour la tester en local :
+
+```sh
+docker build -t ghcr.io/noelebosss/dai-pw2:latest .
+```
+
+Se connecter à GitHub Container Registry, avec comme mot de passe un token GitHub (classic) qui a le droit `write:packages` :
+
+```sh
+docker login ghcr.io -u noelebosss
+```
+
+Construire l'image pour `amd64` (PC Intel/AMD) et `arm64` (Mac Apple Silicon), et la publier en une seule commande :
+
+```sh
+docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/noelebosss/dai-pw2:latest --push .
+```
+
+Après la première publication, rendre le package public sur GitHub : profil → *Packages* → `dai-pw2` → *Package settings* → *Change visibility* → *Public*.
+
 # Temporaire - objectifs
 
 
