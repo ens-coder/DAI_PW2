@@ -1,23 +1,125 @@
-# DAI_PW2 application réseau (TCP et/ou UDP)
+# AMP - Enchères en direct (DAI PW2)
 
-Le projet décrit dans ce README a été réalisé par des étudiants de 2ème année à la HEIG-VD dans le cadre du cours de DAI 2026-2027. Il s'agit de réaliser une application 
+Application réseau client/serveur en Java qui implémente **AMP (Auction Message Protocol)**, un protocole d'enchères en TCP. Le serveur met en vente un objet par round, chaque joueur propose un montant sans voir les offres des autres, puis le serveur annonce le plus offrant à tous les joueurs.
 
+Projet réalisé le cadre du cours DAI 2026-2027.
 
+- **Spécification du protocole : [docs/protocol.md](docs/protocol.md)**
+- [Consignes du travail pratique](https://heigvd-dai-26.github.io/practical-work/pw2.html)
+- [Discussion GitHub du groupe](https://github.com/orgs/heigvd-dai-26/discussions/35)
 
-- [
-Lien directives lab](https://heigvd-dai-26.github.io/practical-work/pw2.html)
-- [
-Lien discussion](https://github.com/orgs/heigvd-dai-26/discussions/35)
+> Auteurs : Noé Léderrey & Enis Sadiku
 
+## Fonctionnement
 
->Auteurs: Noé Ledderey & Sadiku Enis
+- Le serveur lit la liste des joueurs autorisés, les objets et leurs prix de base dans `config/config.txt`.
+- Chaque joueur lance un client et rejoint la vente avec `JOIN <nom>`. La vente commence quand tous les joueurs de la liste ont rejoint.
+- Pour chaque objet, le serveur envoie `ROUND` à tous les joueurs, qui enchérissent avec `BID <montant>`. Le round se termine quand tous ont enchéri, ou à la fin de la durée d'un round. Le serveur envoie alors `RESULT` à tous.
+- Après le dernier objet, le serveur envoie `END` et ferme les connexions.
 
+Le client est un REPL : l'utilisateur tape une commande (`JOIN <nom>`, `BID <montant>`, `QUIT`), le client l'envoie au serveur et affiche les réponses et les annonces du serveur, sans quitter l'application. Le serveur gère plusieurs clients en même temps, avec un thread par client.
 
-## Docker
+Le protocole utilise TCP sur le port 6436 par défaut. Chaque message est une ligne de texte UTF-8 terminée par `\n`. Le choix de TCP, tous les messages, les codes d'erreur et les diagrammes de séquence sont décrits dans la [spécification](docs/protocol.md).
 
-L'application est publiée sur GitHub Container Registry : `ghcr.io/noelebosss/dai-pw2`, pour les architectures `linux/amd64` et `linux/arm64`. Une seule image sert pour le serveur et pour le client : ce qui suit le nom de l'image est passé à l'application (`server`, `client` et leurs options).
+### Configuration
 
-### Lancer l'application (seul Docker est nécessaire)
+`config/config.txt` contient trois lignes :
+
+```text
+alice bob
+PS5;chemise à carreaux;orange
+300 20 1
+```
+
+1. les joueurs autorisés, séparés par un espace ; l'ordre de la liste départage les égalités
+2. les objets, dans l'ordre des rounds, séparés par `;`
+3. les prix de base, séparés par un espace, dans le même ordre que les objets
+
+Avec cette configuration, deux clients doivent rejoindre la vente : l'un avec `JOIN alice`, l'autre avec `JOIN bob`.
+
+## Prérequis
+
+- Java 25 (JDK) pour construire et lancer l'application sans Docker
+- Docker pour lancer l'application avec l'image publiée
+
+## Construire l'application
+
+Sous Windows PowerShell : `.\mvnw.cmd` au lieu de `./mvnw`.
+
+```sh
+git clone https://github.com/ens-coder/DAI_PW2.git
+cd DAI_PW2
+./mvnw clean package
+```
+
+Le jar exécutable est produit dans `target/DAI_PW2-1.0-SNAPSHOT.jar`.
+
+## Lancer l'application sans Docker
+
+Les commandes se lancent **depuis la racine du dépôt** : le serveur et le client y lisent `config/` et `graphics/`.
+
+Démarrer le serveur :
+
+```sh
+java -jar target/DAI_PW2-1.0-SNAPSHOT.jar server
+```
+
+Démarrer un client par joueur, chacun dans son propre terminal :
+
+```sh
+java -jar target/DAI_PW2-1.0-SNAPSHOT.jar client
+```
+
+Options disponibles :
+
+| Commande | Option | Rôle | Défaut |
+|---|---|---|---|
+| `server` | `-p`, `--port` | port d'écoute | `6436` |
+| `server` | `--round-duration` | durée maximale d'un round, en secondes | `30` |
+| `client` | `-H`, `--host` | nom ou adresse du serveur | `localhost` |
+| `client` | `-p`, `--port` | port du serveur | `6436` |
+
+Par exemple :
+
+```sh
+java -jar target/DAI_PW2-1.0-SNAPSHOT.jar server --port 7000 --round-duration 10
+java -jar target/DAI_PW2-1.0-SNAPSHOT.jar client --host 192.168.1.10 --port 7000
+```
+
+Afficher l'aide :
+
+```sh
+java -jar target/DAI_PW2-1.0-SNAPSHOT.jar --help
+java -jar target/DAI_PW2-1.0-SNAPSHOT.jar server --help
+java -jar target/DAI_PW2-1.0-SNAPSHOT.jar client --help
+```
+
+Exemple de session côté client :
+
+```text
+Connecté au serveur localhost sur le port 6436
+Commandes : JOIN <nom>, BID <montant>, QUIT
+JOIN alice
+Bienvenue alice, vous avez rejoint la vente
+En attente des autres joueurs...
+----------------------------------------
+Objet en vente : PS5 (prix de base 300)
+BID 250
+Erreur : offre inférieure au prix de base
+BID 350
+Votre offre de 350 a été enregistrée
+Adjugé à alice pour 350
+```
+
+## Lancer l'application avec Docker
+
+L'image est publiée sur GitHub Container Registry : `ghcr.io/noelebosss/dai-pw2`, pour `linux/amd64` et `linux/arm64`. La même image sert pour le serveur et pour le client : ce qui suit le nom de l'image est passé à l'application.
+
+Récupérer l'image (facultatif : `docker run` la télécharge si elle n'est pas encore présente) :
+
+```sh
+docker pull ghcr.io/noelebosss/dai-pw2:latest
+```
 
 Créer une fois le réseau Docker qui permet au client de joindre le serveur :
 
@@ -31,40 +133,25 @@ Démarrer le serveur (ici avec des rounds de 10 secondes) :
 docker run --rm --name amp-server --network amp -p 6436:6436 ghcr.io/noelebosss/dai-pw2:latest server --round-duration 10
 ```
 
-Démarrer un client, dans un autre terminal, une fois par joueur :
+Démarrer un client par joueur, chacun dans son propre terminal :
 
 ```sh
-docker run --rm -it --network amp ghcr.io/noelebosss/dai-pw2:latest client -H amp-server
+docker run --rm -it --network amp ghcr.io/noelebosss/dai-pw2:latest client --host amp-server
 ```
 
-- `-it` : nécessaire pour taper des commandes dans le client
-- `-H amp-server` : dans un conteneur, `localhost` désigne le conteneur lui-même ; le client joint donc le serveur par son nom sur le réseau `amp`
-- `-p 6436:6436` : permet aussi à un client lancé hors Docker (`java -jar ... client`) de se connecter au serveur
+- `-it` : permet de taper des commandes dans le client
+- `--host amp-server` : dans un conteneur, `localhost` désigne le conteneur lui-même ; le client joint donc le serveur par son nom sur le réseau `amp`
+- `-p 6436:6436` : permet aussi à un client lancé hors Docker de se connecter au serveur
 
-Afficher l'aide :
-
-```sh
-docker run --rm ghcr.io/noelebosss/dai-pw2:latest server --help
-docker run --rm ghcr.io/noelebosss/dai-pw2:latest client --help
-```
-
-Les joueurs, les objets et leurs prix sont lus dans `config/config.txt`. L'image contient celui du dépôt : joueurs `alice` et `bob` (`JOIN alice`, `JOIN bob`), objets `PS5` (300), `chemise à carreaux` (20) et `orange` (1). Pour en utiliser un autre, monter son propre dossier `config/` à la place, depuis la racine du dépôt cloné (sous Windows PowerShell : `${PWD}` au lieu de `$(pwd)`) :
+L'image contient la configuration du dépôt (joueurs `alice` et `bob`). Pour utiliser sa propre configuration, monter son dossier `config/` à la place, depuis la racine du dépôt cloné (sous Windows PowerShell : `${PWD}` au lieu de `$(pwd)`) :
 
 ```sh
 docker run --rm --name amp-server --network amp -p 6436:6436 -v "$(pwd)/config:/app/config" ghcr.io/noelebosss/dai-pw2:latest server
 ```
 
-### Construire et publier l'image
+## Construire et publier l'image Docker
 
-Cloner le dépôt et construire le jar (sous Windows PowerShell : `.\mvnw.cmd` au lieu de `./mvnw`) :
-
-```sh
-git clone https://github.com/ens-coder/DAI_PW2.git
-cd DAI_PW2
-./mvnw clean package
-```
-
-Construire l'image pour sa propre machine seulement, pour la tester en local :
+Construire d'abord le jar (voir [Construire l'application](#construire-lapplication)), puis, depuis la racine du dépôt, construire l'image pour sa propre machine, pour la tester en local :
 
 ```sh
 docker build -t ghcr.io/noelebosss/dai-pw2:latest .
@@ -76,159 +163,17 @@ Se connecter à GitHub Container Registry, avec comme mot de passe un token GitH
 docker login ghcr.io -u noelebosss
 ```
 
-Construire l'image pour `amd64` (PC Intel/AMD) et `arm64` (Mac Apple Silicon), et la publier en une seule commande :
+Construire l'image pour `linux/amd64` (PC Intel/AMD) et `linux/arm64` (Mac Apple Silicon), et la publier en une seule commande :
 
 ```sh
 docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/noelebosss/dai-pw2:latest --push .
 ```
 
-Après la première publication, rendre le package public sur GitHub : profil → *Packages* → `dai-pw2` → *Package settings* → *Change visibility* → *Public*.
-
-# Temporaire - objectifs
-
-
-
-## 1. Objectifs principaux
- Logiciel d'enchères en direct, par rounds (un seul round au minimum, en théorie).
-
-
-Nous serons notés sur le **protocole** et le **code réseau**:
-
-| Catégorie | Poids |
-|---|---|
-| Application protocol | 32 % |
-| Network programming | 24 % |
-| Docker et GHCR | 16 % |
-| Présentation | 16 % |
-| Network concurrency | 8 % |
-| Tests | 4 % |
-
-
-### Protocole de l'application
-- Doit pouvoir être implémenté par d'autres équipes.
-- À définir dans une spécification (modèle : protocole SMS du chapitre 6).
-
-### Protocole de transport
-- Choisir : **UDP**, **TCP**, ou **les deux**.
-    - ✓ Notre choix : TCP (à justifier dans la spécification).
-
-### Implémentation en Java
-- **Programme client**
-  - Doit implémenter le principe **REPL** (Read-Eval-Print Loop : boucle qui lit une commande, l'exécute, affiche le résultat).
-  - Plusieurs clients doivent pouvoir se connecter au serveur en même temps.
-- **Programme serveur**
-- **Programme main** avec **picocli**, deux commandes :
-  - `server` : ouvre le serveur
-  - `client` : ouvre le client
-
-### Docker
-- Packager l'application, la publier et l'exécuter dans Docker
-- Publier l'image publique dans **GitHub Container Registry**
-
-
-## 2. Rendu (01.12.26)
-- Spécification : `docs/protocol.md`, avec 4 sections (aperçu, transport, messages, exemples) et diagrammes de séquence
-- README : commandes explicites pour construire, publier et lancer l'image
-- Tests JUnit : logique du protocole séparée du code réseau
-- Annonce du groupe : GitHub Discussion (catégorie Show and tell)
-- Remise : lien du dépôt et hash du commit dans la Discussion
-
----
-## 3. Présentation (02.12.26)
-- 8 minutes.
-- Arriver 5 minutes à l'avance
-- Démo client / serveur (avec un cas d'erreur)
-- Expliquer le protocole choisi : l'idée et les choix, pas ligne par ligne
-
-# DAI_PW2 application réseau (TCP et/ou UDP)
-
-Le projet décrit dans ce README a été réalisé par des étudiants de 2ème année à la HEIG-VD dans le cadre du cours de DAI 2026-2027. Il s'agit de réaliser une application 
-
-
-
-- [
-Lien directives lab](https://heigvd-dai-26.github.io/practical-work/pw2.html)
-- [
-Lien discussion](https://github.com/orgs/heigvd-dai-26/discussions/35)
-
-
->Auteurs: Noé Ledderey & Sadiku Enis
-
-
-## Docker
-
-L'application est publiée sur GitHub Container Registry : `ghcr.io/noelebosss/dai-pw2`, pour les architectures `linux/amd64` et `linux/arm64`. Une seule image sert pour le serveur et pour le client : ce qui suit le nom de l'image est passé à l'application (`server`, `client` et leurs options).
-
-### Lancer l'application (seul Docker est nécessaire)
-
-Créer une fois le réseau Docker qui permet au client de joindre le serveur :
-
-```sh
-docker network create amp
-```
-
-Démarrer le serveur (ici avec des rounds de 10 secondes) :
-
-```sh
-docker run --rm --name amp-server --network amp -p 6436:6436 ghcr.io/noelebosss/dai-pw2:latest server --round-duration 10
-```
-
-Démarrer un client, dans un autre terminal, une fois par joueur :
-
-```sh
-docker run --rm -it --network amp ghcr.io/noelebosss/dai-pw2:latest client -H amp-server
-```
-
-- `-it` : nécessaire pour taper des commandes dans le client
-- `-H amp-server` : dans un conteneur, `localhost` désigne le conteneur lui-même ; le client joint donc le serveur par son nom sur le réseau `amp`
-- `-p 6436:6436` : permet aussi à un client lancé hors Docker (`java -jar ... client`) de se connecter au serveur
-
-Afficher l'aide :
-
-```sh
-docker run --rm ghcr.io/noelebosss/dai-pw2:latest server --help
-docker run --rm ghcr.io/noelebosss/dai-pw2:latest client --help
-```
-
-Les joueurs, les objets et leurs prix sont lus dans `config/config.txt`. L'image contient celui du dépôt. Pour en utiliser un autre, monter son propre dossier `config/` à la place, depuis la racine du dépôt cloné (sous Windows PowerShell : `${PWD}` au lieu de `$(pwd)`) :
-
-```sh
-docker run --rm --name amp-server --network amp -p 6436:6436 -v "$(pwd)/config:/app/config" ghcr.io/noelebosss/dai-pw2:latest server
-```
-
-### Construire et publier l'image
-
-Cloner le dépôt et construire le jar (sous Windows PowerShell : `.\mvnw.cmd` au lieu de `./mvnw`) :
-
-```sh
-git clone https://github.com/ens-coder/DAI_PW2.git
-cd DAI_PW2
-./mvnw clean package
-```
-
-Construire l'image pour sa propre machine seulement, pour la tester en local :
-
-```sh
-docker build -t ghcr.io/noelebosss/dai-pw2:latest .
-```
-
-Se connecter à GitHub Container Registry, avec comme mot de passe un token GitHub (classic) qui a le droit `write:packages` :
-
-```sh
-docker login ghcr.io -u noelebosss
-```
-
-Construire l'image pour `amd64` (PC Intel/AMD) et `arm64` (Mac Apple Silicon), et la publier en une seule commande :
-
-```sh
-docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/noelebosss/dai-pw2:latest --push .
-```
-
-Après la première publication, rendre le package public sur GitHub : profil → *Packages* → `dai-pw2` → *Package settings* → *Change visibility* → *Public*.
+Le package est public. Après une première publication, la visibilité se change sur GitHub : profil → *Packages* → `dai-pw2` → *Package settings* → *Change visibility* → *Public*.
 
 ## Tests
 
-Les tests JUnit portent sur la logique du protocole (`PlayerSession`, `TradeRoom`), sans réseau ni fichier de configuration. Ils se lancent depuis la racine du dépôt (sous Windows PowerShell : `.\mvnw.cmd` au lieu de `./mvnw`) :
+Les tests JUnit portent sur la logique du protocole (`PlayerSession`, `TradeRoom`), séparée du code réseau : ils n'ouvrent aucune connexion et ne lisent aucun fichier.
 
 ```sh
 ./mvnw test
@@ -241,62 +186,36 @@ Les tests JUnit portent sur la logique du protocole (`PlayerSession`, `TradeRoom
 | Rejoindre la vente | nom de la liste accepté, nom déjà pris → `ERROR 1`, nom hors liste → `ERROR 3` | `PlayerSessionTest` |
 | Offres | hors round ou après clôture → `ERROR 4`, sous le prix de base → `ERROR 5`, prix de base exact accepté | `PlayerSessionTest` |
 | Configuration | objets et prix de longueurs différentes, aucun joueur, joueur en double, nom avec espace refusés | `TradeRoomTest` |
-| Déroulement et résultat | ordre des rounds, fin de round quand tous ont misé, plus haute offre gagnante, égalité départagée par l'ordre des joueurs, `RESULT NONE` sans offre | `TradeRoomTest` |
+| Déroulement et résultat | ordre des rounds, fin de round quand tous ont enchéri, plus haute offre gagnante, égalité départagée par l'ordre des joueurs, `RESULT NONE` sans offre | `TradeRoomTest` |
 
-# Temporaire - objectifs
+## Structure du projet
 
-
-
-## 1. Objectifs principaux
- Logiciel d'enchères en direct, par rounds (un seul round au minimum, en théorie).
-
-
-Nous serons notés sur le **protocole** et le **code réseau**:
-
-| Catégorie | Poids |
+| Élément | Rôle |
 |---|---|
-| Application protocol | 32 % |
-| Network programming | 24 % |
-| Docker et GHCR | 16 % |
-| Présentation | 16 % |
-| Network concurrency | 8 % |
-| Tests | 4 % |
+| `ch.heigvd.Main`, `ch.heigvd.commands` | ligne de commande picocli : commandes `server` et `client` |
+| `amp.Srv` | serveur TCP : accepte les clients, un thread par client, diffuse `ROUND`, `RESULT` et `END` |
+| `amp.Client` | client TCP : REPL au clavier et thread qui affiche les messages du serveur |
+| `amp.PlayerSession` | logique du protocole pour une connexion : analyse des messages, `JOIN` avant `BID` |
+| `amp.TradeRoom` | état de la vente partagé entre les clients (`ConcurrentHashMap`, variables atomiques) |
+| `amp.AmpReply` | réponses et codes d'erreur du protocole |
+| `amp.Config` | lecture de la configuration et des dessins |
+| `config/`, `graphics/` | configuration de la vente et dessins affichés au démarrage |
 
+## Dépendances
 
-### Protocole de l'application
-- Doit pouvoir être implémenté par d'autres équipes.
-- À définir dans une spécification (modèle : protocole SMS du chapitre 6).
+| Dépendance | Utilisation |
+|---|---|
+| [picocli](https://picocli.info/) | commandes `server` et `client`, leurs options et l'aide |
+| [JUnit 5](https://junit.org/junit5/) | tests de la logique du protocole (portée `test` seulement) |
+| maven-shade-plugin | jar exécutable qui contient aussi picocli |
 
-### Protocole de transport
-- Choisir : **UDP**, **TCP**, ou **les deux**.
-    - ✓ Notre choix : TCP (à justifier dans la spécification).
+La communication réseau n'utilise que les classes Java vues en cours (`Socket`, `ServerSocket`, flux `java.io`, `java.util.concurrent`).
 
-### Implémentation en Java
-- **Programme client**
-  - Doit implémenter le principe **REPL** (Read-Eval-Print Loop : boucle qui lit une commande, l'exécute, affiche le résultat).
-  - Plusieurs clients doivent pouvoir se connecter au serveur en même temps.
-- **Programme serveur**
-- **Programme main** avec **picocli**, deux commandes :
-  - `server` : ouvre le serveur
-  - `client` : ouvre le client
+## Sources et utilisation de l'IA
 
-### Docker
-- Packager l'application, la publier et l'exécuter dans Docker
-- Publier l'image publique dans **GitHub Container Registry**
-
-
-## 2. Rendu (01.12.26)
-- Spécification : `docs/protocol.md`, avec 4 sections (aperçu, transport, messages, exemples) et diagrammes de séquence
-- README : commandes explicites pour construire, publier et lancer l'image
-- Tests JUnit : logique du protocole séparée du code réseau
-- Annonce du groupe : GitHub Discussion (catégorie Show and tell)
-- Remise : lien du dépôt et hash du commit dans la Discussion
-
----
-## 3. Présentation (02.12.26)
-- 8 minutes.
-- Arriver 5 minutes à l'avance
-- Démo client / serveur (avec un cas d'erreur)
-- Expliquer le protocole choisi : l'idée et les choix, pas ligne par ligne
-
----
+- Structure de la spécification inspirée du protocole SMS du chapitre 06 du cours.
+- Serveur et client basés sur les exemples TCP et de concurrence du cours.
+- IA (Claude) utilisée pour :
+  - les diagrammes de séquence : génération de la syntaxe Mermaid, à partir de nos propres diagrammes (nous ne connaissions pas Mermaid, la logique des échanges vient de nous) ;
+  - les tests : aide à l'écriture de certains tests, et questions pendant le développement pour vérifier s'il manquait des cas ;
+  - ce README : correction de l'orthographe et rédaction de certaines parties.
