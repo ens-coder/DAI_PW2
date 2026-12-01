@@ -48,7 +48,7 @@ docker run --rm ghcr.io/noelebosss/dai-pw2:latest server --help
 docker run --rm ghcr.io/noelebosss/dai-pw2:latest client --help
 ```
 
-Les joueurs, les objets et leurs prix sont lus dans `config/config.txt`. L'image contient celui du dépôt. Pour en utiliser un autre, monter son propre dossier `config/` à la place, depuis la racine du dépôt cloné (sous Windows PowerShell : `${PWD}` au lieu de `$(pwd)`) :
+Les joueurs, les objets et leurs prix sont lus dans `config/config.txt`. L'image contient celui du dépôt : joueurs `alice` et `bob` (`JOIN alice`, `JOIN bob`), objets `PS5` (300), `chemise à carreaux` (20) et `orange` (1). Pour en utiliser un autre, monter son propre dossier `config/` à la place, depuis la racine du dépôt cloné (sous Windows PowerShell : `${PWD}` au lieu de `$(pwd)`) :
 
 ```sh
 docker run --rm --name amp-server --network amp -p 6436:6436 -v "$(pwd)/config:/app/config" ghcr.io/noelebosss/dai-pw2:latest server
