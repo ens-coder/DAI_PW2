@@ -84,6 +84,23 @@ docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/noelebosss/dai
 
 Après la première publication, rendre le package public sur GitHub : profil → *Packages* → `dai-pw2` → *Package settings* → *Change visibility* → *Public*.
 
+## Tests
+
+Les tests JUnit portent sur la logique du protocole (`PlayerSession`, `TradeRoom`), sans réseau ni fichier de configuration. Ils se lancent depuis la racine du dépôt (sous Windows PowerShell : `.\mvnw.cmd` au lieu de `./mvnw`) :
+
+```sh
+./mvnw test
+```
+
+| Catégorie | Ce qui est vérifié | Classe |
+|---|---|---|
+| Messages invalides | message inconnu, ligne vide, paramètre manquant ou en trop, mot-clé en minuscules, montant non numérique ou négatif → `ERROR -1` | `PlayerSessionTest` |
+| Ordre des messages | `BID` avant `JOIN` → `ERROR -2`, second `JOIN` → `ERROR 2`, syntaxe vérifiée avant l'état | `PlayerSessionTest` |
+| Rejoindre la vente | nom de la liste accepté, nom déjà pris → `ERROR 1`, nom hors liste → `ERROR 3` | `PlayerSessionTest` |
+| Offres | hors round ou après clôture → `ERROR 4`, sous le prix de base → `ERROR 5`, prix de base exact accepté | `PlayerSessionTest` |
+| Configuration | objets et prix de longueurs différentes, aucun joueur, joueur en double, nom avec espace refusés | `TradeRoomTest` |
+| Déroulement et résultat | ordre des rounds, fin de round quand tous ont misé, plus haute offre gagnante, égalité départagée par l'ordre des joueurs, `RESULT NONE` sans offre | `TradeRoomTest` |
+
 # Temporaire - objectifs
 
 
