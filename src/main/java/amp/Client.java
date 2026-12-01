@@ -22,6 +22,8 @@ public class Client {
     private final int port;
     private volatile String current = "";
     private volatile boolean waiting = false;
+    // fermeture demandée par l'utilisateur : l'exception de lecture qui suit est attendue
+    private volatile boolean quitting = false;
 
     /**
      * @param host nom ou adresse du serveur, non vide
@@ -74,11 +76,14 @@ public class Client {
                 out.write(command + "\n");
                 out.flush();
             }
+            quitting = true;
         }
     }
 
     /** Affiche chaque ligne reçue du serveur, jusqu'à la fermeture de la connexion */
     private void listen(BufferedReader in) {
+        // distingue la fin normale de la vente (END reçu) d'une perte de connexion
+        boolean ended = false;
         try {
             String line;
             AmpReply reply;
@@ -95,7 +100,10 @@ public class Client {
                         case "RESULT" -> System.out.println(parts[1].equals("NONE")
                                 ? "Personne n'a enchéri, objet non vendu"
                                 : "Adjugé à " + parts[1] + " pour " + parts[2]);
-                        case "END" -> System.out.println("Vente terminée, merci de votre participation");
+                        case "END" -> {
+                            ended = true;
+                            System.out.println("Vente terminée, merci de votre participation");
+                        }
                         default -> System.out.println(line);
                     }
                     continue;
@@ -119,10 +127,11 @@ public class Client {
                 }
             }
         } catch (IOException e) {
-            // connexion fermée
-            System.out.println("Erreur client connexion");
+            // lecture interrompue : traitée comme une fin de connexion ci-dessous
         }
-        // car readLine est null donc indique fin de connexion
+        if (!ended && !quitting) {
+            System.out.println("Erreur : connexion perdue avec le serveur. Vérifiez que le serveur est toujours démarré.");
+        }
         System.out.println("Connexion terminée avec le serveur...");
         System.exit(0);
     }
