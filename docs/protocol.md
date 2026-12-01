@@ -8,7 +8,12 @@ Le serveur met en vente un objet par round - chaque joueur propose un montant sa
 
 ## Protocole de transport
 
-Le protocole AMP utilise TCP, pour qu'aucune offre ne soit perdue. 
+Le protocole AMP utilise TCP, en effet:
+
+- aucune offre n'est perdue (indispensable pour une enchère)
+- les messages arrivent dans l'ordre où ils ont été envoyés (ses offres sont traitées dans l'ordre où il les a envoyées)
+- la connexion reste ouverte pendant toute la vente
+
 
 Le serveur écoute par défaut sur le port 6436. Un autre port peut être choisi au démarrage, et le client doit alors utiliser le même.
 
