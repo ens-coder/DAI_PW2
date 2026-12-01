@@ -2,7 +2,7 @@
 
 ## Aperçu
 
-Le protocole AMP (Auction Message Protocol) permet à des joueurs, chacun avec un nom unique, de participer à des enchères dirigées par un serveur. 
+Le protocole AMP (Auction Message Protocol) permet à des joueurs, chacun avec un nom unique, de participer à des enchères dirigées par un serveur.
 
 Le serveur met en vente un objet par round - chaque joueur propose un montant sans voir les offres des autres - à la fin du round, le serveur annonce le plus offrant à tous les joueurs.
 
@@ -11,8 +11,8 @@ Le serveur met en vente un objet par round - chaque joueur propose un montant sa
 Le protocole AMP utilise TCP, en effet:
 
 - aucune offre n'est perdue (indispensable pour une enchère)
-- les messages arrivent dans l'ordre où ils ont été envoyés (ses offres sont traitées dans l'ordre où il les a envoyées)
-- la connexion reste ouverte pendant toute la vente
+- les messages arrivent dans l'ordre où ils ont été envoyés (les offres d'un joueur sont traitées dans l'ordre où il les a envoyées)
+- la connexion reste ouverte pendant toute la vente : le serveur peut ainsi envoyer `ROUND`, `RESULT` et `END` à chaque joueur au moment voulu, sans que le client les demande
 
 
 Le serveur écoute par défaut sur le port 6436. Un autre port peut être choisi au démarrage, et le client doit alors utiliser le même.
@@ -58,6 +58,8 @@ JOIN <name>
 
 - `OK` : le client a rejoint la vente
 - `ERROR <code>` : le client n'a pas rejoint. Codes : `1`, `2`, `3`
+
+Le serveur vérifie les codes dans l'ordre `2`, `3`, `1`, et répond le premier qui s'applique.
 
 
 
@@ -130,7 +132,7 @@ Aucune.
 
 ### Fin de la vente
 
-Le serveur annonce à tous les joueurs connectés que tous les objets ont été vendus.
+Le serveur annonce à tous les joueurs connectés que tous les objets ont été mis en vente.
 
 #### Requête
 
@@ -154,11 +156,11 @@ sequenceDiagram
     autonumber
     participant C as Client (×N)
     participant S as Serveur
- 
+
     C->>S: JOIN alice
     S-->>C: OK
     Note over S: attend que tous les joueurs<br/>de la liste aient rejoint
- 
+
     loop pour chaque objet mis en vente
         S-->>C: ROUND #lt;basePrice#gt; #lt;item#gt;
         Note over C,S: envoyé à tous les clients
@@ -170,7 +172,7 @@ sequenceDiagram
         S-->>C: RESULT #lt;winner#gt; #lt;amount#gt;
         Note over C,S: envoyé à tous les clients
     end
- 
+
     S-->>C: END
     Note over C,S: envoyé à tous les clients,<br/>puis connexion fermée par le serveur
 ```
@@ -183,7 +185,7 @@ sequenceDiagram
     autonumber
     participant C as Client (×N)
     participant S as Serveur
- 
+
     S-->>C: ROUND 300 PS5
     Note over S: durée du round écoulée sans offre
     S-->>C: RESULT NONE
@@ -199,7 +201,7 @@ sequenceDiagram
     autonumber
     participant C as Client
     participant S as Serveur
- 
+
     C->>S: JOIN alice
     S-->>C: ERROR 1
     Note over S: nom déjà utilisé
@@ -218,14 +220,14 @@ sequenceDiagram
     autonumber
     participant C as Client
     participant S as Serveur
- 
+
     S-->>C: ROUND 100 vase ancien
     C->>S: BID 50
     S-->>C: ERROR 5
     Note over S: inférieure au prix de base,<br/>non enregistrée
     C->>S: BID 110
     S-->>C: OK
- 
+
     S-->>C: RESULT alice 110
     C->>S: BID 200
     S-->>C: ERROR 4
@@ -240,7 +242,7 @@ sequenceDiagram
     autonumber
     participant Z as Client en trop
     participant S as Serveur
- 
+
     Note over S: autant de connexions acceptées<br/>que de joueurs dans la liste
     Z-xS: ouverture de la connexion TCP
     Note over Z,S: connexion refusée par le système,<br/>aucun message AMP échangé
@@ -254,7 +256,7 @@ sequenceDiagram
     autonumber
     participant C as Client
     participant S as Serveur
- 
+
     C->>S: BID 100
     S-->>C: ERROR -2
     Note over S: client pas encore rejoint
@@ -264,4 +266,3 @@ sequenceDiagram
     C->>S: JOIN alice
     S-->>C: OK
 ```
-  
