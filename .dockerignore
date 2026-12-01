@@ -1,0 +1,5 @@
+# on exclut tout sauf ce que copie le Dockerfile : contexte de build minimal, build plus rapide
+*
+!target/DAI_PW2-1.0-SNAPSHOT.jar
+!config/
+!graphics/
